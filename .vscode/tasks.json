@@ -1,0 +1,95 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Pi \u2014 check",
+      "type": "shell",
+      "command": "./pi check",
+      "options": {
+        "cwd": "\\${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Hub \u2014 status",
+      "type": "shell",
+      "command": "./hub status",
+      "options": {
+        "cwd": "\\${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Hub \u2014 existing Pi",
+      "type": "shell",
+      "command": "./hub switch existing",
+      "options": {
+        "cwd": "\\${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Hub \u2014 ESP32",
+      "type": "shell",
+      "command": "./hub switch esp",
+      "options": {
+        "cwd": "\\${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Hub \u2014 bridge",
+      "type": "shell",
+      "command": "./hub switch bridge",
+      "options": {
+        "cwd": "\\${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Sensors \u2014 list Pi",
+      "type": "shell",
+      "command": "./sensors pi",
+      "options": {
+        "cwd": "\\${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Sensors \u2014 list ESP",
+      "type": "shell",
+      "command": "./sensors esp",
+      "options": {
+        "cwd": "\\${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Hub \u2014 deploy",
+      "type": "shell",
+      "command": "./hub deploy",
+      "options": {
+        "cwd": "\\${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Hub \u2014 tunnel controls",
+      "type": "shell",
+      "command": "./pi tunnel 8089",
+      "options": {
+        "cwd": "\\${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "ESP32 \u2014 compile",
+      "type": "shell",
+      "command": "./arduino compile --fqbn esp32:esp32:esp32 universal-hub/esp32_hub",
+      "options": {
+        "cwd": "\\${workspaceFolder}"
+      },
+      "problemMatcher": []
+    }
+  ]
+}

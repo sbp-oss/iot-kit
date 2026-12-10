@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""Display or select a sensor set. Run ./sensors --help."""
+import argparse,re,json
+from pathlib import Path
+ROOT=Path(__file__).resolve().parent/"universal-hub"
+p=argparse.ArgumentParser(description="Select exact connected sensors; no GPIO access or upload.")
+p.add_argument("board",choices=["pi","esp"])
+p.add_argument("names",nargs="*",help="exact enabled set; no names prints current selection")
+p.add_argument("--dry-run",action="store_true")
+a=p.parse_args()
+if a.board=="pi":
+    path=ROOT/"pi-sensors.local.json"
+    cfg=json.loads(path.read_text() if path.exists() else (ROOT/"pi-sensors.example.json").read_text())
+    adc=cfg["adc"]
+    channels=json.loads((ROOT/"pi-sensors.example.json").read_text())["adc"]["channels"]
+    names=set(cfg)-{"adc"}
+    allowed=names|set(channels)
+    if a.names:
+        unknown=set(a.names)-allowed
+        if unknown:p.error("unknown sensors: "+", ".join(sorted(unknown)))
+        for k in names:cfg[k]["enabled"]=k in a.names
+        adc["channels"]={k:v for k,v in channels.items() if k in a.names}
+        adc["enabled"]=bool(adc["channels"])
+        if not a.dry_run:path.write_text(json.dumps(cfg,indent=2)+"\n")
+    for k in sorted(names):
+        v=cfg[k];pin=v.get("pin",f'{v.get("trigger")}/{v.get("echo")}')
+        print(f"{k:15} {'ON ' if v['enabled'] else 'off'}  BCM {pin}")
+    for k,v in channels.items():print(f"{k:15} {'ON ' if adc['enabled'] and k in adc['channels'] else 'off'}  MCP3008 CH{v}")
+else:
+    path=ROOT/"esp32_hub"/"sensors.h";s=path.read_text()
+    names=dict((m.group(1).lower(),m.group(2)) for m in re.finditer(r"^#define USE_([A-Z0-9_]+) ([01])$",s,re.M))
+    if a.names:
+        unknown=set(a.names)-set(names)
+        if unknown:p.error("unknown sensors: "+", ".join(sorted(unknown)))
+        s=re.sub(r"^(#define USE_([A-Z0-9_]+)) [01]$",lambda m:m.group(1)+" "+str(int(m.group(2).lower() in a.names)),s,flags=re.M)
+        names={k:str(int(k in a.names)) for k in names}
+        if not a.dry_run:path.write_text(s)
+    for k,v in names.items():print(f"{k:15} {'ON ' if v=='1' else 'off'}")
+if a.dry_run:print("Dry run only — file unchanged.")
+elif a.names:print("Configuration saved. Verify wiring, then deploy Pi config or compile/upload ESP32.")

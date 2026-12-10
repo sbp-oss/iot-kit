@@ -1,0 +1,73 @@
+{
+  "dht": {
+    "enabled": false,
+    "type": "DHT22",
+    "pin": 24
+  },
+  "ir": {
+    "enabled": false,
+    "pin": 17,
+    "active_low": false
+  },
+  "flame": {
+    "enabled": false,
+    "pin": 27,
+    "active_low": false
+  },
+  "pir": {
+    "enabled": false,
+    "pin": 16,
+    "active_low": false
+  },
+  "rain_digital": {
+    "enabled": false,
+    "pin": 26,
+    "active_low": true
+  },
+  "vibration": {
+    "enabled": false,
+    "pin": 20,
+    "active_low": false
+  },
+  "ultrasonic": {
+    "enabled": false,
+    "trigger": 5,
+    "echo": 6
+  },
+  "led1": {
+    "enabled": false,
+    "pin": 22,
+    "active_low": false
+  },
+  "led2": {
+    "enabled": false,
+    "pin": 23,
+    "active_low": false
+  },
+  "relay": {
+    "enabled": false,
+    "pin": 18,
+    "active_low": true
+  },
+  "adc": {
+    "enabled": false,
+    "channels": {
+      "gas_raw": 0,
+      "soil_raw": 1,
+      "rain_raw": 2,
+      "light_raw": 3,
+      "current_raw": 4
+    }
+  },
+  "gas_digital": {
+    "enabled": false,
+    "pin": 25,
+    "active_low": true
+  },
+  "servo": {
+    "enabled": false,
+    "pin": 13,
+    "min_angle": 0,
+    "max_angle": 180
+  }
+}

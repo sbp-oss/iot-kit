@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>IoT Lab Monitor</title><style>
+*{box-sizing:border-box}body{font:16px system-ui;background:#101624;color:#edf1fa;margin:0;padding:24px}main{max-width:1000px;margin:auto}header{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}h1{margin:0;font-size:28px}p{color:#a8b6ca}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}.tile,section{background:#1b2638;border:1px solid #344358;border-radius:12px;padding:18px}.value{font-size:29px;font-weight:700;margin-top:8px}small{color:#a8b6ca}button{background:#dbeafe;border:0;color:#172554;padding:10px 18px;border-radius:8px;margin:4px;cursor:pointer;font-weight:700}button:disabled{opacity:.4;cursor:not-allowed}section{margin-top:18px;overflow:auto}table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:9px;border-bottom:1px solid #344358;white-space:nowrap}.warn{color:#ffca82}#status{font-weight:600}
+</style></head><body><main><header><div><h1>IoT Lab Monitor</h1><p>Live sensor readings • local SQLite history</p></div><p id="status">Connecting…</p></header><div class="grid" id="tiles"></div><section><h2>LED controls</h2><div id="controls"></div><p id="notice"></p></section><section><h2>Recent readings</h2><table><thead><tr><th>Time</th><th>Temp °C</th><th>Humidity %</th><th>IR</th><th>Flame</th><th>Red</th><th>Blue</th></tr></thead><tbody id="rows"></tbody></table></section></main><script>
+const el=id=>document.getElementById(id);let busy=false;
+const fmt=v=>v==null?'—':typeof v==='number'?v.toFixed(1):String(v);
+const flag=(v,a,b)=>v==null?'—':v?a:b;
+async function update(){try{
+ const s=await(await fetch('/api/state')).json();
+ const mode=s.source==='mock'?'SIMULATED — NOT REAL HARDWARE':s.source==='gpio'?'Pi GPIO':'ESP32 telemetry';
+ el('status').textContent=mode+(s.stale?' • STALE':' • LIVE');el('status').className=s.stale||s.source==='mock'?'warn':'';
+ const values=[['Temperature',fmt(s.temperature)+' °C'],['Humidity',fmt(s.humidity)+' %'],['IR',flag(s.ir,'Detected','Clear')],['Flame',flag(s.flame,'Detected','Clear')],['Red LED',flag(s.led1,'ON','OFF')],['Blue LED',flag(s.led2,'ON','OFF')]];
+ el('tiles').replaceChildren(...values.map(([label,v])=>{const t=document.createElement('div');t.className='tile';const l=document.createElement('small');l.textContent=label;const x=document.createElement('div');x.className='value';x.textContent=v;t.append(l,x);return t}));
+ el('notice').textContent=s.error|| (s.source==='esp'?'ESP telemetry mode: LEDs are read-only.':'Controls affect only the selected mode.');
+ if(!el('controls').children.length){for(const [led,name] of [['led1','Red'],['led2','Blue']])for(const on of [true,false]){const b=document.createElement('button');b.textContent=name+(on?' ON':' OFF');b.onclick=()=>control(led,on);el('controls').append(b)}}
+ for(const b of el('controls').children)b.disabled=s.source==='esp'||busy;
+ const history=await(await fetch('/api/history')).json();
+ el('rows').replaceChildren(...history.map(r=>{const tr=document.createElement('tr');for(const v of [new Date(r.timestamp*1000).toLocaleTimeString(),fmt(r.temperature),fmt(r.humidity),flag(r.ir,'Detected','Clear'),flag(r.flame,'Detected','Clear'),flag(r.led1,'ON','OFF'),flag(r.led2,'ON','OFF')]){const td=document.createElement('td');td.textContent=v;tr.append(td)}return tr}));
+}catch(e){el('status').textContent='Disconnected — '+e.message;}}
+async function control(led,on){if(busy)return;busy=true;try{const res=await fetch('/api/led',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({led,on})});if(!res.ok)alert((await res.json()).error)}catch(e){alert(e.message)}finally{busy=false;update()}}
+update();setInterval(update,1500);
+</script></body></html>

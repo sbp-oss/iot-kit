@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -e
+root="$(cd "$(dirname "$0")" && pwd)"
+cli="$root/.tools/arduino-app/resources/app/lib/backend/resources/arduino-cli"
+if [[ ! -x "$cli" ]]; then echo 'Arduino CLI not extracted on this laptop. Use Arduino IDE or install arduino-cli.'; exit 1; fi
+exec "$cli" "$@"

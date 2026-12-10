@@ -1,0 +1,62 @@
+{
+  "interval_seconds": 60,
+  "adafruit": {
+    "enabled": false,
+    "feeds": {
+      "humidity": "humidity",
+      "temperature": "temperature",
+      "ir": "ir",
+      "flame": "flame",
+      "distance_cm": "distance-cm",
+      "soil_raw": "soil-raw",
+      "gas_raw": "gas-raw",
+      "rain_raw": "rain-raw",
+      "pir": "pir",
+      "vibration": "vibration",
+      "rain_digital": "rain-digital",
+      "light_raw": "light-raw",
+      "current_raw": "current-raw",
+      "led1": "led1",
+      "led2": "led2",
+      "relay": "relay",
+      "gas_digital": "gas-detected",
+      "servo_deg": "servo-angle"
+    }
+  },
+  "thingspeak": {
+    "enabled": false,
+    "fields": {
+      "temperature": 1,
+      "humidity": 2,
+      "ir": 3,
+      "flame": 4,
+      "led1": 5,
+      "led2": 6
+    }
+  },
+  "blynk": {
+    "enabled": false,
+    "server": "blynk.cloud",
+    "pins": {
+      "temperature": "v0",
+      "humidity": "v1",
+      "ir": "v2",
+      "flame": "v3",
+      "distance_cm": "v4",
+      "soil_raw": "v5",
+      "gas_raw": "v6",
+      "rain_raw": "v7",
+      "pir": "v8",
+      "vibration": "v9",
+      "rain_digital": "v10",
+      "light_raw": "v11",
+      "current_raw": "v12",
+      "led1": "v13",
+      "led2": "v14",
+      "relay": "v15",
+      "gas_digital": "v16",
+      "servo_deg": "v17"
+    }
+  },
+  "source": "pi"
+}

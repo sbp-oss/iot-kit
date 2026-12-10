@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -eo pipefail
+root="$(cd "$(dirname "$0")" && pwd)"
+target="$PI_TARGET"
+if [[ -z "$target" && -f "$root/.pi-target" ]]; then target="$(cat "$root/.pi-target")"; fi
+if [[ ! "$target" =~ ^[a-zA-Z0-9_.-]+@[a-zA-Z0-9_.-]+$ ]]; then
+  echo 'Set PI_TARGET=user@host or edit .pi-target'; exit 2
+fi
+opts=(-o ConnectTimeout=5 -o ServerAliveInterval=5 -o ServerAliveCountMax=2)
+if [[ -f "$HOME/.ssh/id_ed25519_iot" ]]; then opts+=(-i "$HOME/.ssh/id_ed25519_iot"); fi
+host="$(printf '%s' "$target" | cut -d@ -f2)"
+action="$1"; [[ $# -eq 0 ]] || shift
+case "$action" in
+  check)
+    echo "Target: $target"; ip -br addr; getent ahostsv4 "$host" | head -3 || true
+    ping -c 2 -W 2 "$host" || true
+    if timeout 5 bash -c 'exec 3<>/dev/tcp/$1/22' _ "$host" 2>/dev/null; then echo 'SSH port 22 reachable'; else echo 'Port 22 unreachable: verify Pi power, IP, network and SSH.'; exit 1; fi ;;
+  status)
+    ssh "${opts[@]}" "$target" 'hostname; uptime; hostname -I; cat /sys/firmware/devicetree/base/model 2>/dev/null; echo; python3 --version; df -h /; for s in ssh apache2 mariadb pidb-direct-gpio pidb-gateway pi-iot; do printf "%s: " "$s"; systemctl is-active "$s" || true; done; ss -lnt; ls /dev/gpiochip* 2>/dev/null || true' ;;
+  ssh) ssh "${opts[@]}" "$target" ;;
+  send)
+    [[ $# -eq 1 && -e "$1" ]] || { echo 'Usage: ./pi send PATH'; exit 2; }
+    ssh "${opts[@]}" "$target" 'mkdir -p ~/iot-exam'
+    scp "${opts[@]}" -r "$1" "$target:~/iot-exam/" ;;
+  sync)
+    [[ $# -eq 1 && -d "$1" ]] || { echo 'Usage: ./pi sync FOLDER'; exit 2; }
+    name="$(basename "$(realpath "$1")")"
+    [[ "$name" =~ ^[a-zA-Z0-9_.-]+$ ]] || { echo 'Use a simple folder name.'; exit 2; }
+    ssh "${opts[@]}" "$target" "mkdir -p ~/iot-exam/$name"
+    transport='ssh -o ConnectTimeout=5'
+    if [[ -f "$HOME/.ssh/id_ed25519_iot" ]]; then transport="$transport -i $HOME/.ssh/id_ed25519_iot"; fi
+    rsync -av --exclude=.git --exclude=.venv --exclude=__pycache__ --exclude=.env --exclude=secrets.h --exclude=arduino_secrets.h --exclude=hub.pid --exclude=*.sqlite3 --exclude=*.log --exclude=db.local.json -e "$transport" "$1/" "$target:~/iot-exam/$name/" ;;
+  run)
+    [[ $# -gt 0 ]] || { echo 'Usage: ./pi run "python3 myfile.py"'; exit 2; }
+    ssh "${opts[@]}" "$target" "cd ~/iot-exam && $*" ;;
+  tunnel)
+    remote="$1"; localport="$2"; [[ -n "$localport" ]] || localport="$remote"
+    [[ "$remote" =~ ^[0-9]+$ && "$localport" =~ ^[0-9]+$ ]] || { echo 'Usage: ./pi tunnel REMOTE_PORT [LOCAL_PORT]'; exit 2; }
+    echo "Open http://127.0.0.1:$localport/ on Acer; Ctrl+C closes tunnel."
+    ssh "${opts[@]}" -o ExitOnForwardFailure=yes -N -L "127.0.0.1:$localport:127.0.0.1:$remote" "$target" ;;
+  key)
+    echo 'Only proceed on your own verified Pi. SSH will ask for your Pi password.'
+    mkdir -p "$HOME/.ssh"; chmod 700 "$HOME/.ssh"
+    [[ -f "$HOME/.ssh/id_ed25519_iot" ]] || ssh-keygen -t ed25519 -f "$HOME/.ssh/id_ed25519_iot" -C iot-exam
+    ssh-copy-id -i "$HOME/.ssh/id_ed25519_iot.pub" "$target" ;;
+  *) printf '%s\n' './pi check' './pi status' './pi ssh' './pi send FILE_OR_FOLDER' './pi sync FOLDER' './pi run "COMMAND"' './pi tunnel REMOTE_PORT [LOCAL_PORT]' './pi key' ;;
+esac

@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Universal IoT Hub</title><style>
+body{background:#111927;color:#e5eaf2;font:16px system-ui;padding:20px;max-width:1100px;margin:auto}h1{font-size:30px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}.card,section{background:#1d293b;border:1px solid #35465d;border-radius:12px;padding:14px;margin-bottom:10px}.value{font-size:24px;font-weight:bold;margin-top:5px}small{color:#a3b7cc}pre{white-space:pre-wrap;overflow-wrap:anywhere}button{padding:10px;margin:4px}#status{color:#a8d8ff}
+</style></head><body><h1>Universal IoT Hub</h1><p id="status">Connecting</p><main id="main"></main><section><h2>Cloud & database status</h2><pre id="systems"></pre></section><section><h2>Latest 30 samples</h2><pre id="history"></pre></section><script>
+const el=x=>document.getElementById(x),labels={temperature:'Temperature °C',humidity:'Humidity %',distance_cm:'Distance cm',gas_raw:'Gas raw ADC',soil_raw:'Soil raw ADC',rain_raw:'Rain raw ADC',light_raw:'Light raw ADC',current_raw:'Current raw ADC',ir:'IR',flame:'Flame',pir:'Motion',vibration:'Vibration',rain_digital:'Rain detected',led1:'Red LED',led2:'Blue LED',relay:'Relay',gas_digital:'Gas threshold',servo_deg:'Servo commanded angle °'};
+function make(tag,text){let e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e}
+async function refresh(){try{
+ let s=await(await fetch('api/state')).json();el('status').textContent=s.mode.toUpperCase()+(s.mode==='mock'?' — SIMULATED':' — real sensors, when available');
+ let root=el('main');root.replaceChildren();for(let [src,v] of Object.entries(s.sources)){
+ let section=make('section'),heading=make('h2',src.toUpperCase()+(v.stale?' • STALE':' • LIVE'));section.append(heading);
+ let grid=make('div');grid.className='grid';for(let [k,x] of Object.entries(v.values)){let c=make('div');c.className='card';let val=make('div',x==null?'Unavailable':String(x));val.className='value';c.append(make('small',labels[k]||k),val);grid.append(c)}section.append(grid);
+ if(Object.keys(v.errors).length)section.append(make('pre',JSON.stringify(v.errors,null,2)));
+ if(!location.pathname.startsWith('/exam-hub/')&&(s.mode==='pi'||s.mode==='both'))for(let k of ['led1','led2','relay'])if(src==='pi'&&v.values[k]!=null)for(let on of [true,false]){let b=make('button',k+' '+(on?'ON':'OFF'));b.onclick=async()=>{let r=await fetch('api/output',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:k,on})});if(!r.ok)alert((await r.json()).error)};section.append(b)}
+ if(!location.pathname.startsWith('/exam-hub/')&&Object.prototype.hasOwnProperty.call(v.values,'servo_deg')&&!v.stale&&(src==='esp'||s.mode==='pi'||s.mode==='both')){
+ let label=make('p','Servo: commanded position, not measured feedback. Keep arm unobstructed.');section.append(label);
+ for(let angle of [0,45,90,135,180]){let b=make('button',angle+'°');b.onclick=async()=>{let res=await fetch('api/output',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'servo',source:src,angle})});if(!res.ok)alert((await res.json()).error)};section.append(b)}
+ }
+ root.append(section)}
+ el('systems').textContent=JSON.stringify({cloud:s.cloud,database:s.db},null,2);
+ let h=await(await fetch('api/history')).json();el('history').textContent=h.map(x=>new Date(x.timestamp*1000).toLocaleTimeString()+' '+x.source+' '+JSON.stringify(x.values)).join('\n');
+}catch(e){el('status').textContent='Disconnected: '+e.message}}
+refresh();setInterval(refresh,2500);
+</script></body></html>

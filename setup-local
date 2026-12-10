@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+if [[ ! -f .pi-target ]]; then read -r -p 'Pi SSH target (user@IP): ' target; [[ "$target" =~ ^[a-zA-Z0-9_.-]+@[a-zA-Z0-9_.-]+$ ]] || exit 2; printf '%s\n' "$target" > .pi-target; chmod 600 .pi-target; fi
+for pair in 'pi-sensors.example.json pi-sensors.local.json' 'cloud.example.json cloud.local.json'; do
+  read -r src dst <<< "$pair"; [[ -f universal-hub/$dst ]] || cp "universal-hub/$src" "universal-hub/$dst"
+done
+if [[ ! -f universal-hub/.env ]]; then
+  (umask 077; python3 - <<'ENV'
+from pathlib import Path
+import json,secrets
+values={"AIO_USERNAME":"","AIO_KEY":"","BLYNK_TOKEN":"","THINGSPEAK_WRITE_KEY":"","IOT_INGEST_KEY":secrets.token_hex(18)}
+Path("universal-hub/.env").write_text("".join(k+"="+json.dumps(v)+"\n" for k,v in values.items()))
+ENV
+  )
+fi
+if [[ ! -f universal-hub/esp32_hub/secrets.h ]]; then cp universal-hub/esp32_hub/secrets.example.h universal-hub/esp32_hub/secrets.h;chmod 600 universal-hub/esp32_hub/secrets.h;fi
+echo 'Local config ready. Fill actual Wi-Fi, shared ingest key, cloud credentials and feed mappings privately.'
+echo 'On this Acer, those values are already recovered. No AWS.'

@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+action="${1:-help}"
+if [[ "$action" == "mock" ]]; then exec python3 universal-hub/hub.py --mode mock; fi
+if [[ "$action" == "help" || "$action" == "-h" || "$action" == "--help" ]]; then
+  printf '%s\n' './hub status' './hub deploy' './hub switch existing|esp|bridge|pi|both [--cloud]' './hub existing|esp|bridge|pi|both [--cloud] (foreground)' './hub stop' './hub restore (restart original Pi GPIO service)' './hub apache (update new dashboard HTML)' './hub mock'
+  exit
+fi
+target="${PI_TARGET:-$(cat .pi-target 2>/dev/null || true)}"
+[[ "$target" =~ ^[a-zA-Z0-9_.-]+@[a-zA-Z0-9_.-]+$ ]] || { echo 'Run ./setup-local and set .pi-target';exit 2; }
+export PI_TARGET="$target"
+check_mode(){
+  case "$1" in existing|esp|bridge|pi|both) ;; *) echo 'Choose existing, esp, bridge, pi or both';exit 2;; esac
+  if [[ "$1" == pi || "$1" == both ]]; then
+    if ./pi run 'systemctl is-active --quiet pidb-direct-gpio || systemctl is-active --quiet pi-iot'; then
+      echo 'Original GPIO owner is active. Stop it explicitly after confirming wiring, or choose existing/bridge.';exit 1
+    fi
+  fi
+}
+stop_hub(){
+  ./pi run 'cd universal-hub; if test -f hub.pid; then pid=$(cat hub.pid); if test -r "/proc/$pid/cmdline" && tr "\000" " " < "/proc/$pid/cmdline" | grep -q "/universal-hub/hub.py"; then kill -TERM "$pid"; for n in 1 2 3 4 5 6; do if ! kill -0 "$pid" 2>/dev/null || ! test -r "/proc/$pid/cmdline" || ! tr "\000" " " < "/proc/$pid/cmdline" | grep -q "/universal-hub/hub.py"; then break; fi; sleep 1; done; echo "Stopped managed hub"; fi; rm -f hub.pid; else echo "No managed hub (Ctrl+C stops a foreground hub)"; fi'
+}
+mode_args(){
+  bind=127.0.0.1
+  case "$mode" in esp|bridge|both) bind=0.0.0.0;; esac
+  extra=""
+  for arg in "$@"; do
+    [[ "$arg" == --cloud ]] || { echo 'Only optional argument: --cloud';exit 2; }
+    extra="--cloud --cloud-config cloud.local.json"
+  done
+}
+case "$action" in
+ status)
+  ./pi run 'cd universal-hub; if test -f hub.pid; then ps -p "$(cat hub.pid)" -o pid,args || true; fi; curl -fsS --max-time 4 http://127.0.0.1:8089/api/state'
+  ;;
+ stop) stop_hub ;;
+ restore)
+  stop_hub
+  ./pi run 'sudo -n systemctl start pidb-direct-gpio; systemctl is-active pidb-direct-gpio'
+  ;;
+ apache)
+  ./pi sync universal-hub
+  ./pi run 'sudo -n install -m 644 universal-hub/index.html /var/www/html/exam-hub/index.html; php -l /var/www/html/exam-hub/api/state/index.php'
+  ;;
+ deploy)
+  ./pi sync universal-hub
+  if [[ -f universal-hub/.env ]];then
+    scp -p -i "$HOME/.ssh/id_ed25519_iot" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=8 universal-hub/.env "$target:~/iot-exam/universal-hub/.env"
+    ./pi run 'chmod 600 universal-hub/.env'
+  fi
+  ;;
+ switch)
+  mode="${2:-}";shift 2;check_mode "$mode";mode_args "$@"
+  stop_hub
+  ./pi run "cd universal-hub; if ss -lnt | grep -q ':8089 '; then echo 'Port 8089 busy; stop the foreground hub first'; exit 1; fi; nohup /opt/pidb/gpio-venv/bin/python launch.py --mode $mode --bind $bind --config pi-sensors.local.json $extra > hub.log 2>&1 < /dev/null & echo \$! > hub.pid"
+  ./pi run 'sleep 1; curl -fsS --max-time 4 http://127.0.0.1:8089/api/state || { tail -15 universal-hub/hub.log;exit 1; }'
+  echo;echo "Mode $mode running. Open http://${target#*@}/exam-hub/"
+  ;;
+ existing|esp|bridge|pi|both)
+  mode="$1";shift;check_mode "$mode";mode_args "$@"
+  ./pi run "cd universal-hub && exec /opt/pidb/gpio-venv/bin/python launch.py --mode $mode --bind $bind --config pi-sensors.local.json $extra"
+  ;;
+ *) echo 'Run ./hub help';exit 2 ;;
+esac

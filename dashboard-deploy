@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+for f in index.html assets/dashboard.css assets/dashboard.js;do test -s "live-dashboard/$f";done
+if command -v node >/dev/null; then node --check live-dashboard/assets/dashboard.js;fi
+echo 'Only the 3 frontend files will be changed. PHP, DB, GPIO service stay untouched.'
+if [[ "${1:-}" != --apply ]]; then echo 'Use ./dashboard-deploy --apply after editing live-dashboard'; exit;fi
+./pi sync live-dashboard
+./pi run 'set -e; backup="$HOME/dashboard-backup-$(date +%s)"; mkdir -p "$backup/assets"; cp /var/www/html/index.html "$backup/"; cp /var/www/html/assets/dashboard.{css,js} "$backup/assets/"; sudo -n install -m 644 live-dashboard/index.html /var/www/html/index.html; sudo -n install -m 644 live-dashboard/assets/dashboard.{css,js} /var/www/html/assets/; curl -fsS http://127.0.0.1/ >/dev/null; echo "Dashboard deployed; backup: $backup"'
